@@ -56,7 +56,7 @@ public class PaymentGatewayService {
 
     PaymentStatus status = authorized ? PaymentStatus.AUTHORIZED : PaymentStatus.DECLINED;
     String cardNumberLastFour = cardNumber.substring(cardNumber.length() - 4);
-    Payment payment = new Payment(UUID.randomUUID(), status, cardNumberLastFour, expiryMonth,
+    Payment payment = new Payment(record.getPaymentId(), status, cardNumberLastFour, expiryMonth,
         expiryYear, currency, amount);
     paymentsRepository.complete(key, payment);
     return payment;

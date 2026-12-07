@@ -2,6 +2,7 @@ package com.checkout.payment.gateway.repository;
 
 import com.checkout.payment.gateway.domain.Payment;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.Getter;
 
 public class IdempotencyRecord {
@@ -31,6 +32,8 @@ public class IdempotencyRecord {
 
   @Getter
   private final RequestSnapshot request;
+  @Getter
+  private final UUID paymentId = UUID.randomUUID();
   private Status status = Status.INITED;
   private Payment payment;
 
