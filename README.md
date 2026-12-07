@@ -54,9 +54,12 @@ in `REQUIREMENTS.md`.
 
 The merchant and idempotency key identify a request. A repeated completed request
 returns its original result; a different request with the same key returns 409.
+If a request has been registered and is awaiting processing, a matching retry can
+claim it. Only the request that claims the record calls the bank. Matching requests
+that arrive while the payment is processing return 409.
 A bank error or invalid response returns 502. Because the bank outcome may be
-unknown, the key remains in the processing state and subsequent retries return
-409 rather than sending a second payment. The in-memory records are lost on restart.
+unknown, the record stays in the processing state and subsequent retries return
+409. The in-memory records are lost on restart.
 
 ## Running the integration tests
 

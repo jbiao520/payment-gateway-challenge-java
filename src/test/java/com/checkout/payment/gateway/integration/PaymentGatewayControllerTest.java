@@ -3,6 +3,7 @@ package com.checkout.payment.gateway.integration;
 import static java.util.stream.Collectors.joining;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 import static org.springframework.http.RequestEntity.get;
 import static org.springframework.http.RequestEntity.post;
@@ -11,6 +12,7 @@ import com.checkout.payment.gateway.domain.IdempotencyKey;
 import com.checkout.payment.gateway.domain.Payment;
 import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.dto.PaymentRequest;
+import com.checkout.payment.gateway.repository.IdempotencyRecord;
 import com.checkout.payment.gateway.repository.IdempotencyRecord.RequestSnapshot;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -79,6 +81,13 @@ class PaymentGatewayControllerTest {
         .lines()
         .dropWhile(line -> line.isBlank() || line.stripLeading().startsWith("//"))
         .collect(joining("\n"));
+  }
+
+  private IdempotencyRecord registerPayment(String key, String requestPayload) throws IOException {
+    PaymentRequest request = objectMapper.readValue(requestPayload, PaymentRequest.class);
+    RequestSnapshot snapshot = RequestSnapshot.from(request.getCardNumber(),
+        request.getExpiryMonth(), request.getExpiryYear(), request.getCurrency(), request.getAmount());
+    return paymentsRepository.getOrCreate(new IdempotencyKey("merchant", key), snapshot);
   }
 
   @Test
@@ -163,13 +172,36 @@ class PaymentGatewayControllerTest {
   }
 
   @Test
+  void onlyMatchingRequestCanClaimRegisteredPayment() throws Exception {
+    String key = UUID.randomUUID().toString();
+    String requestPayload = readPaymentPayload("authorized.jsonc");
+    registerPayment(key, requestPayload);
+
+    var changedRequest = http.exchange(post("/payment")
+        .header("Idempotency-Key", key)
+        .header("Merchant-Id", "merchant")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(readPaymentPayload("idempotency-changed-amount.jsonc")), String.class);
+
+    assertEquals(HttpStatus.CONFLICT, changedRequest.getStatusCode());
+    assertEquals(0, bank.requests().size());
+
+    var retry = http.exchange(post("/payment")
+        .header("Idempotency-Key", key)
+        .header("Merchant-Id", "merchant")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(requestPayload), String.class);
+
+    assertEquals(HttpStatus.OK, retry.getStatusCode());
+    assertEquals("Authorized", objectMapper.readTree(retry.getBody()).path("status").textValue());
+    assertEquals(1, bank.requests().size());
+  }
+
+  @Test
   void paymentAlreadyProcessingReturnsConflict() throws Exception {
     String key = UUID.randomUUID().toString();
     String requestPayload = readPaymentPayload("authorized.jsonc");
-    PaymentRequest request = objectMapper.readValue(requestPayload, PaymentRequest.class);
-    RequestSnapshot snapshot = RequestSnapshot.from(request.getCardNumber(),
-        request.getExpiryMonth(), request.getExpiryYear(), request.getCurrency(), request.getAmount());
-    paymentsRepository.dedupeCheck(new IdempotencyKey("merchant", key), snapshot);
+    assertTrue(registerPayment(key, requestPayload).tryStart());
 
     ResponseEntity<String> response = http.exchange(post("/payment")
         .header("Idempotency-Key", key)

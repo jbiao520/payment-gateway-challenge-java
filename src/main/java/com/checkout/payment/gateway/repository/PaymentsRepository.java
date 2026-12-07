@@ -3,7 +3,6 @@ package com.checkout.payment.gateway.repository;
 import com.checkout.payment.gateway.domain.IdempotencyKey;
 import com.checkout.payment.gateway.domain.Payment;
 import com.checkout.payment.gateway.repository.IdempotencyRecord.RequestSnapshot;
-import com.checkout.payment.gateway.repository.IdempotencyRecord.Status;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,19 +22,14 @@ public class PaymentsRepository {
     payments.put(new PaymentKey(merchantId, payment.id()), payment);
   }
 
-  public Optional<IdempotencyRecord> dedupeCheck(IdempotencyKey key,
-      RequestSnapshot request) {
-    IdempotencyRecord newRecord = new IdempotencyRecord();
-    newRecord.setRequest(request);
-    newRecord.setStatus(Status.INITED);
-    return Optional.ofNullable(idempotencyRecords.putIfAbsent(key, newRecord));
+  public IdempotencyRecord getOrCreate(IdempotencyKey key, RequestSnapshot request) {
+    return idempotencyRecords.computeIfAbsent(key, unused -> new IdempotencyRecord(request));
   }
 
   public void complete(IdempotencyKey key, Payment payment) {
     IdempotencyRecord record = idempotencyRecords.get(key);
     add(key.merchantId(), payment);
-    record.setPayment(payment);
-    record.setStatus(Status.COMPLETED);
+    record.complete(payment);
   }
 
   public Optional<Payment> get(String merchantId, UUID id) {

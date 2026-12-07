@@ -1,12 +1,12 @@
 package com.checkout.payment.gateway.repository;
 
 import com.checkout.payment.gateway.domain.Payment;
-import lombok.Data;
+import java.util.Optional;
+import lombok.Getter;
 
-@Data
 public class IdempotencyRecord {
 
-  public enum Status {
+  private enum Status {
     INITED,
     PROCESSING,
     COMPLETED
@@ -29,8 +29,29 @@ public class IdempotencyRecord {
     }
   }
 
-  private RequestSnapshot request;
-  private volatile Status status;
+  @Getter
+  private final RequestSnapshot request;
+  private Status status = Status.INITED;
   private Payment payment;
 
+  IdempotencyRecord(RequestSnapshot request) {
+    this.request = request;
+  }
+
+  public synchronized boolean tryStart() {
+    if (status != Status.INITED) {
+      return false;
+    }
+    status = Status.PROCESSING;
+    return true;
+  }
+
+  synchronized void complete(Payment payment) {
+    this.payment = payment;
+    status = Status.COMPLETED;
+  }
+
+  public synchronized Optional<Payment> getPaymentIfCompleted() {
+    return status == Status.COMPLETED ? Optional.of(payment) : Optional.empty();
+  }
 }

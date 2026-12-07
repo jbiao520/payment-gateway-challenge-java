@@ -7,9 +7,7 @@ import com.checkout.payment.gateway.dto.PaymentRequest;
 import com.checkout.payment.gateway.exception.EventProcessingException;
 import com.checkout.payment.gateway.repository.IdempotencyRecord;
 import com.checkout.payment.gateway.repository.IdempotencyRecord.RequestSnapshot;
-import com.checkout.payment.gateway.repository.IdempotencyRecord.Status;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
-import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,16 +42,13 @@ public class PaymentGatewayService {
     Long amount = paymentRequest.getAmount();
     RequestSnapshot snapshot = RequestSnapshot.from(cardNumber, expiryMonth, expiryYear, currency,
         amount);
-    Optional<IdempotencyRecord> existing = paymentsRepository.dedupeCheck(key, snapshot);
-    if (existing.isPresent()) {
-      IdempotencyRecord record = existing.get();
-      if (!record.getRequest().equals(snapshot)) {
-        throw new ResponseStatusException(HttpStatus.CONFLICT, "Idempotency key used for a different request");
-      }
-      if (record.getStatus() == Status.COMPLETED) {
-        return record.getPayment();
-      }
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment is still processing");
+    IdempotencyRecord record = paymentsRepository.getOrCreate(key, snapshot);
+    if (!record.getRequest().equals(snapshot)) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Idempotency key used for a different request");
+    }
+    if (!record.tryStart()) {
+      return record.getPaymentIfCompleted()
+          .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Payment is still processing"));
     }
 
     // A bank request failure can leave the outcome unknown, so the record stays in flight.

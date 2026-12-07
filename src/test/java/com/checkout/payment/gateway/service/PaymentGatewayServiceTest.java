@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -14,6 +17,7 @@ import static org.mockito.Mockito.when;
 import com.checkout.payment.gateway.domain.IdempotencyKey;
 import com.checkout.payment.gateway.enums.PaymentStatus;
 import com.checkout.payment.gateway.dto.PaymentRequest;
+import com.checkout.payment.gateway.repository.IdempotencyRecord.RequestSnapshot;
 import com.checkout.payment.gateway.repository.PaymentsRepository;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -29,6 +33,39 @@ class PaymentGatewayServiceTest {
 
   private final BankService bank = mock(BankService.class);
   private final PaymentGatewayService service = new PaymentGatewayService(new PaymentsRepository(), bank);
+
+  @Test
+  void retryCanClaimRegisteredPaymentBeforeTheFirstRequestResumes() throws Exception {
+    PaymentRequest firstRequest = paymentRequest();
+    PaymentRequest retryRequest = paymentRequest();
+    CountDownLatch firstRegistered = new CountDownLatch(1);
+    CountDownLatch resumeFirstRequest = new CountDownLatch(1);
+    var repository = spy(new PaymentsRepository());
+    doAnswer(invocation -> {
+      var record = invocation.callRealMethod();
+      firstRegistered.countDown();
+      assertTrue(resumeFirstRequest.await(5, SECONDS), "Timed out waiting to resume the first request");
+      return record;
+    }).doCallRealMethod().when(repository).getOrCreate(eq(KEY), any(RequestSnapshot.class));
+    var gateway = new PaymentGatewayService(repository, bank);
+    when(bank.authorizePayment(retryRequest)).thenReturn(true);
+
+    var executor = Executors.newSingleThreadExecutor();
+    try {
+      var first = executor.submit(() -> gateway.processPayment(KEY, firstRequest));
+      assertTrue(firstRegistered.await(5, SECONDS), "The first request did not register the payment");
+
+      var payment = gateway.processPayment(KEY, retryRequest);
+      assertEquals(PaymentStatus.AUTHORIZED, payment.status());
+
+      resumeFirstRequest.countDown();
+      assertEquals(payment, first.get(5, SECONDS));
+      verify(bank).authorizePayment(any(PaymentRequest.class));
+    } finally {
+      resumeFirstRequest.countDown();
+      executor.shutdownNow();
+    }
+  }
 
   @Test
   void concurrentSubmissionDoesNotCallBankAgainAndCanReplayOnceCompleted() throws Exception {
