@@ -1,0 +1,11 @@
+// Amounts are expressed as whole numbers in minor currency units.
+// Jackson rejects 1050.99 during deserialization, so the gateway returns HTTP 400
+// before calling the bank.
+{
+  "card_number": "4111111111114321",
+  "expiry_month": 12,
+  "expiry_year": 2099,
+  "currency": "USD",
+  "amount": 1050.99,
+  "cvv": "123"
+}

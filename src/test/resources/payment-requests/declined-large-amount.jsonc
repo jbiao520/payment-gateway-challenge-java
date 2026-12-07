@@ -1,0 +1,11 @@
+// A card ending in 2 makes the bank simulator decline the payment.
+// The amount exceeds the 32-bit integer range. The gateway returns HTTP 200 with
+// status Declined and preserves the full amount when the merchant looks it up.
+{
+  "card_number": "4111111111114322",
+  "expiry_month": 12,
+  "expiry_year": 2099,
+  "currency": "USD",
+  "amount": 3000000000,
+  "cvv": "123"
+}

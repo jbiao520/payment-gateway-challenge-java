@@ -1,0 +1,11 @@
+// This changes the original payment's amount from 1050 to 2000.
+// With the same Merchant-Id and Idempotency-Key, the gateway returns HTTP 409
+// because the key already belongs to a different payload.
+{
+  "card_number": "4111111111114321",
+  "expiry_month": 12,
+  "expiry_year": 2099,
+  "currency": "USD",
+  "amount": 2000,
+  "cvv": "123"
+}

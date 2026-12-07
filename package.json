@@ -1,0 +1,10 @@
+{
+  "name": "payment-gateway-bank-simulator",
+  "private": true,
+  "scripts": {
+    "bank": "mb start --configfile imposters/bank_simulator.ejs --allowInjection --nologfile"
+  },
+  "devDependencies": {
+    "mountebank": "2.8.1"
+  }
+}

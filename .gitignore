@@ -35,3 +35,8 @@ out/
 
 ### VS Code ###
 .vscode/
+
+# Local bank simulator dependencies and runtime files
+node_modules/
+mb.pid
+mb.log

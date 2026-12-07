@@ -1,0 +1,11 @@
+// A card ending in 1 makes the bank simulator approve the payment.
+// A new payment returns HTTP 200 with status Authorized. Replaying the same
+// completed payment returns its original result. A key still processing returns HTTP 409.
+{
+  "card_number": "4111111111114321",
+  "expiry_month": 12,
+  "expiry_year": 2099,
+  "currency": "USD",
+  "amount": 1050,
+  "cvv": "123"
+}

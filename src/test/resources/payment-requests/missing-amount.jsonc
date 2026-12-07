@@ -1,0 +1,9 @@
+// The required amount field is omitted. Gateway validation returns HTTP 400
+// before calling the bank.
+{
+  "card_number": "4111111111114321",
+  "expiry_month": 12,
+  "expiry_year": 2099,
+  "currency": "USD",
+  "cvv": "123"
+}

@@ -1,0 +1,10 @@
+// A card ending in 0 makes the bank simulator return HTTP 503.
+// The gateway reports the upstream failure as HTTP 502.
+{
+  "card_number": "4111111111114320",
+  "expiry_month": 12,
+  "expiry_year": 2099,
+  "currency": "USD",
+  "amount": 1050,
+  "cvv": "123"
+}

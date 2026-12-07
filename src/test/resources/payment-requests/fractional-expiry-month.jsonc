@@ -1,0 +1,11 @@
+// The expiry month must be an integer from 1 to 12.
+// Jackson rejects 12.9 during deserialization, so the gateway returns HTTP 400
+// before calling the bank.
+{
+  "card_number": "4111111111114321",
+  "expiry_month": 12.9,
+  "expiry_year": 2099,
+  "currency": "USD",
+  "amount": 1050,
+  "cvv": "123"
+}
